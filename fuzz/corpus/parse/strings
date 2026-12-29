@@ -1,0 +1,9 @@
+basic = "tab \t quote \" slash \\ unicode \u03b4 \U0001F600 end"
+literal = 'C:\path\to'
+multi = """
+first
+second \
+    joined ""quoted"""""
+raw = '''
+line \n one
+''two'''''

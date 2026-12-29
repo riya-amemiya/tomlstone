@@ -1,0 +1,8 @@
+empty = []
+integers = [1, 2, 3,]
+mixed = [1, "a", 1.5, [true, false], { x = 1 }]
+lines = [ # comment
+  "one", # after one
+
+  "two"
+]

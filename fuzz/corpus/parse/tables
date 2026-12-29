@@ -1,0 +1,14 @@
+top = 1
+[a.b]
+c = 1
+[a]
+d = 2
+[ x . "y" . 'z' ]
+[[items]]
+name = "one"
+[items.sub]
+n = 1
+[[items]]
+[[items.list]]
+[[items.list]]
+k = { p.q = 1, p.r = 2 }
