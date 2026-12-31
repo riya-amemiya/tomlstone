@@ -28,7 +28,7 @@ body:
     id: expected
     attributes:
       label: Expected
-      description: The value or the error, with the part of TOML 1.0.0 that asks for it when you know it
+      description: The value or the error, with the part of TOML 1.1.0 that asks for it when you know it
     validations:
       required: true
   - type: textarea

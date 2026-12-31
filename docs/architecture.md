@@ -1,6 +1,6 @@
 # TOML parser
 
-`tomlstone` reads a document of TOML 1.0.0 into a tree of tables. Every key
+`tomlstone` reads a document of TOML 1.1.0 into a tree of tables. Every key
 keeps its place in the document and its line, so a caller can name the line of
 a value that it does not accept. The crate has no dependency and no `unsafe`.
 
@@ -45,7 +45,7 @@ that another header only passed through. Each `Entry` therefore holds a private
 | `Kind`     | Made by                                         | A later header `[k]`   | A later header `[k.x]` | A later dotted key `k.x` |
 | ---------- | ----------------------------------------------- | ---------------------- | ---------------------- | ------------------------ |
 | `Value`    | A pair, also one with an inline table or an array | Refused                | Refused                | Refused                  |
-| `Implicit` | The parts of a header before its last one       | Turns it into `Header` | Accepted               | Accepted                 |
+| `Implicit` | The parts of a header before its last one       | Turns it into `Header` | Accepted               | Turns it into `Dotted`   |
 | `Header`   | The last part of `[k]`                          | Refused                | Accepted               | Refused                  |
 | `Dotted`   | The parts of a dotted key before its last one   | Refused                | Accepted               | Accepted                 |
 | `Tables`   | The last part of `[[k]]`                        | Refused                | Goes to the last table | Refused                  |
@@ -53,8 +53,10 @@ that another header only passed through. Each `Entry` therefore holds a private
 `tables::pass` handles a part of a header before the last one, `tables::open`
 the last part, and `tables::dotted` a part of a dotted key before the last one.
 Each looks the key up, inserts it when it is missing, and returns the table
-that it leads to. `[[k]]` appends a table to an entry of the kind `Tables` and
-refuses any other one.
+that it leads to. TOML 1.1.0 wants all pairs of a table that a dotted key
+defines under one header, so `dotted` turns `Implicit` into `Dotted`, and after
+`[a.b.c]`, `[a]`, and `b.x = 1` a header `[a.b]` is refused. `[[k]]` appends a
+table to an entry of the kind `Tables` and refuses any other one.
 
 ## Parsing
 
@@ -69,6 +71,11 @@ header or its pair starts.
 `header` returns a reference to the table that it opens, and `pair` writes into
 that table until the next header. `pair` checks that the key is new before it
 reads the value.
+
+`array` and `inline` read their items in the same way. `skip_filler` passes over
+blanks, line breaks, and comments before and after each item, and the closing
+bracket may follow a comma. A key, its `=`, and the start of its value stand on
+one line, also in an inline table, so `pair` skips blanks alone.
 
 `Parser::deeper` limits the nesting to 64 levels, the constant `MAX_DEPTH`. An
 array, an inline table, and a dot of a key each take one level of the value
@@ -94,7 +101,9 @@ outside the range of `f64`, such as `1e400`, is infinite.
 `is_datetime` checks the four forms of a date-time with an offset, a date-time
 without one, a date, and a time. The day must exist in its month, also in a leap
 year, an hour is below 24, a minute below 60, and a second at most 60, so a leap
-second is accepted. A fraction may have any number of digits.
+second is accepted. `after_seconds` accepts a time that ends after its minutes,
+and `Value::Datetime` then holds the text without seconds. A fraction follows
+seconds alone and may have any number of digits.
 
 ## Strings
 
@@ -106,29 +115,31 @@ quotes in the string.
 
 The two readers of basic strings remember where the text since the last escape
 starts and copy it only when an escape follows, so a string without one is
-never copied. `escape` decodes the escapes of TOML 1.0.0, and `unicode` refuses a
-number that is no Unicode scalar value. `continuation` drops a backslash at the
-end of a line with every blank and line break after it. A control character other
-than a tab is refused in strings and in comments.
+never copied. `escape` decodes the escapes of TOML 1.1.0, and `unicode` reads
+the digits of `\xHH`, `\uHHHH`, and `\UHHHHHHHH` and refuses a number that is no
+Unicode scalar value. `continuation` drops a backslash at the end of a line with
+every blank and line break after it. A control character other than a tab is
+refused in strings and in comments.
 
 ## Tests
 
 `tests/parse.rs` checks each form, and for each refused form the line and the
 message.
 
-`tests/toml_test.rs` reads the documents that toml-test lists for TOML 1.0.0 in
-`files-toml-1.0.0`, as packaged in `toml-test-data` 2.14.1. They are in
-`tests/data/toml-test` with their license. The 208 valid documents have a JSON
+`tests/toml_test.rs` reads the documents that toml-test lists for TOML 1.1.0 in
+`files-toml-1.1.0`, as packaged in `toml-test-data` 2.14.1. They are in
+`tests/data/toml-test` with their license. The 218 valid documents have a JSON
 file of tagged values, which a small JSON reader of the test reads, and the test
 compares the whole tree with it. A date-time is compared after its letters are
-in upper case, its space is a `T`, and the trailing zeros of its fraction are
-gone. The 501 invalid documents are refused, some of them already by
-`fs::read_to_string` because they are not UTF-8.
+in upper case, its space is a `T`, missing seconds are `:00`, and the trailing
+zeros of its fraction are gone. The 494 invalid documents are refused, some of
+them already by `fs::read_to_string` because they are not UTF-8.
 
 The fuzz target `parse` compares each accepted document with the tree that the
-`toml` crate reads. That crate reads TOML 1.1, which accepts every document of
-TOML 1.0, so the target does not compare refusals. The one text that it refuses
-and this crate accepts is a float outside the range of `f64`, about which the
-specification says nothing. The target also checks that the line of
-each entry and of an error is a line of the input, and that `Table::get` finds
-every entry.
+`toml` crate reads. That crate also accepts documents that TOML 1.1.0 refuses,
+such as one with a line break before the `=` of a pair in an inline table, so
+the target does not compare refusals. The one text that it refuses and this
+crate accepts is a float outside the range of `f64`, about which the
+specification says nothing. The target also checks that the line of each entry
+and of an error is a line of the input, and that `Table::get` finds every
+entry.

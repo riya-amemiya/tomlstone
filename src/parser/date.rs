@@ -30,11 +30,26 @@ pub(super) fn is_date(text: &[u8]) -> bool {
     (1..=days).contains(&day)
 }
 
-fn is_time(text: &[u8]) -> bool {
-    shaped(text, b"dd:dd:dd")
-        && field(&text[..2]) < 24
-        && field(&text[3..5]) < 60
-        && field(&text[6..]) <= 60
+fn is_minute(text: &[u8]) -> bool {
+    shaped(text, b"dd:dd") && field(&text[..2]) < 24 && field(&text[3..]) < 60
+}
+
+fn after_seconds(text: &[u8]) -> Option<&[u8]> {
+    if !text.starts_with(b":") {
+        return Some(text);
+    }
+    let (seconds, tail) = text.split_at_checked(3)?;
+    if !shaped(seconds, b":dd") || field(&seconds[1..]) > 60 {
+        return None;
+    }
+    let Some(fraction) = tail.strip_prefix(b".") else {
+        return Some(tail);
+    };
+    let digits = fraction
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
+    (digits > 0).then(|| &fraction[digits..])
 }
 
 fn is_offset(zone: &[u8]) -> bool {
@@ -55,21 +70,8 @@ pub(super) fn is_datetime(token: &str) -> bool {
         }
         _ => (false, bytes),
     };
-    let Some((time, tail)) = clock.split_at_checked(8) else {
-        return false;
-    };
-    let zone = match tail.split_first() {
-        Some((b'.', fraction)) => {
-            let digits = fraction
-                .iter()
-                .take_while(|byte| byte.is_ascii_digit())
-                .count();
-            if digits == 0 {
-                return false;
-            }
-            &fraction[digits..]
-        }
-        _ => tail,
-    };
-    is_time(time) && (zone.is_empty() || (dated && is_offset(zone)))
+    clock.split_at_checked(5).is_some_and(|(minute, tail)| {
+        is_minute(minute)
+            && after_seconds(tail).is_some_and(|zone| zone.is_empty() || (dated && is_offset(zone)))
+    })
 }

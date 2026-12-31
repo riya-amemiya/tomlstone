@@ -120,6 +120,12 @@ fn dotted_key_extends_a_parent_made_by_a_child_header() {
 }
 
 #[test]
+fn sub_table_is_added_under_a_parent_that_a_dotted_key_extends() {
+    let document = parse("[a.b.c]\n[a]\nb.x = 1\n[a.b.d]\ny = 2").unwrap();
+    assert_eq!(value(&document, &["a", "b", "d", "y"]), &Value::Integer(2));
+}
+
+#[test]
 fn sub_table_is_added_under_a_table_made_by_dotted_keys() {
     let document =
         parse("[fruit]\napple.color = \"red\"\n[fruit.apple.texture]\nsmooth = true").unwrap();
@@ -175,6 +181,22 @@ fn basic_string_decodes_escapes() {
     assert_eq!(
         value(&document, &["a"]),
         &string("\u{8}\t\n\u{c}\r\"\\\u{e9}\u{1f600} end")
+    );
+}
+
+#[test]
+fn basic_string_decodes_the_escape_of_the_escape_character() {
+    let document = parse("a = \"\\e[0m\"\nb = \"\"\"\\e\"\"\"").unwrap();
+    assert_eq!(value(&document, &["a"]), &string("\u{1b}[0m"));
+    assert_eq!(value(&document, &["b"]), &string("\u{1b}"));
+}
+
+#[test]
+fn basic_string_decodes_escapes_of_two_hexadecimal_digits() {
+    let document = parse("a = \"\\x00\\x61\\x7F\\xe9\\xFF0\"").unwrap();
+    assert_eq!(
+        value(&document, &["a"]),
+        &string("\u{0}a\u{7f}\u{e9}\u{ff}0")
     );
 }
 
@@ -302,6 +324,22 @@ fn date_times_keep_their_text() {
 }
 
 #[test]
+fn seconds_of_a_time_are_optional() {
+    for text in [
+        "07:32",
+        "1979-05-27T07:32",
+        "1979-05-27 07:32",
+        "1979-05-27 07:32Z",
+        "1979-05-27t07:32z",
+        "1979-05-27T07:32-07:00",
+    ] {
+        let input = format!("a = {text}");
+        let document = parse(&input).unwrap();
+        assert_eq!(value(&document, &["a"]), &Value::Datetime(text));
+    }
+}
+
+#[test]
 fn date_followed_by_a_comment_is_a_date() {
     let document = parse("a = 1979-05-27 # day").unwrap();
     assert_eq!(value(&document, &["a"]), &Value::Datetime("1979-05-27"));
@@ -335,6 +373,32 @@ fn inline_tables_hold_plain_and_dotted_keys() {
     assert_eq!(value(&document, &["a", "b"]), &Value::Integer(1));
     assert_eq!(value(&document, &["a", "c", "d"]), &string("x"));
     assert_eq!(value(&document, &["e"]), &Value::Table(Table::default()));
+}
+
+#[test]
+fn inline_tables_hold_pairs_across_lines_with_a_trailing_comma() {
+    let document =
+        parse("a = { # table\n  b = 1, # one\n\n  c = { d = 2, }\r\n  , e = 3 }\nf = {\n}")
+            .unwrap();
+    assert_eq!(value(&document, &["a", "b"]), &Value::Integer(1));
+    assert_eq!(value(&document, &["a", "c", "d"]), &Value::Integer(2));
+    assert_eq!(value(&document, &["a", "e"]), &Value::Integer(3));
+    assert_eq!(value(&document, &["f"]), &Value::Table(Table::default()));
+}
+
+#[test]
+fn entries_of_an_inline_table_keep_the_line_of_each_key() {
+    let document = parse("a = {\n  b = 1,\n  # note\n  c.d = 2, e = 3,\n}\nf = 4").unwrap();
+    let Value::Table(table) = value(&document, &["a"]) else {
+        panic!("a is a table");
+    };
+    let lines: Vec<_> = table
+        .entries()
+        .iter()
+        .map(|entry| (&*entry.key, entry.line))
+        .collect();
+    assert_eq!(lines, [("b", 2), ("c", 4), ("e", 4)]);
+    assert_eq!(document.entries()[1].line, 6);
 }
 
 #[test]
@@ -440,6 +504,14 @@ fn table_made_by_dotted_keys_is_not_reopened() {
     assert_eq!(
         error("[fruit]\napple.color = \"red\"\n[fruit.apple]"),
         rejected(3, "table `apple` is defined twice")
+    );
+}
+
+#[test]
+fn parent_table_that_a_dotted_key_extends_is_not_reopened() {
+    assert_eq!(
+        error("[a.b.c]\n[a]\nb.x = 1\n[a.b]\ny = 2"),
+        rejected(4, "table `b` is defined twice")
     );
 }
 
@@ -640,6 +712,14 @@ fn short_unicode_escape_is_rejected() {
 }
 
 #[test]
+fn short_hexadecimal_escape_is_rejected() {
+    assert_eq!(
+        error("a = \"\\x1\""),
+        rejected(1, "a unicode escape is not valid")
+    );
+}
+
+#[test]
 fn control_character_in_a_comment_is_rejected() {
     assert_eq!(
         error("# bad\u{7f}"),
@@ -692,11 +772,13 @@ fn float_without_an_exponent_digit_is_rejected() {
 }
 
 #[test]
-fn date_time_without_seconds_is_rejected() {
-    assert_eq!(
-        error("a = 1979-05-27T07:32"),
-        rejected(1, "`1979-05-27T07:32` is not a valid value")
-    );
+fn time_with_a_part_of_its_seconds_is_rejected() {
+    for time in ["07:32:", "07:32:0", "07:32.5", "1979-05-27T07:32:Z"] {
+        assert_eq!(
+            error(&format!("a = {time}")),
+            rejected(1, &format!("`{time}` is not a valid value"))
+        );
+    }
 }
 
 #[test]
@@ -709,10 +791,12 @@ fn date_time_with_an_empty_fraction_is_rejected() {
 
 #[test]
 fn time_with_an_offset_is_rejected() {
-    assert_eq!(
-        error("a = 07:32:00Z"),
-        rejected(1, "`07:32:00Z` is not a valid value")
-    );
+    for time in ["07:32:00Z", "07:32Z"] {
+        assert_eq!(
+            error(&format!("a = {time}")),
+            rejected(1, &format!("`{time}` is not a valid value"))
+        );
+    }
 }
 
 #[test]
@@ -753,7 +837,7 @@ fn leap_day_is_accepted() {
 
 #[test]
 fn time_field_outside_its_range_is_rejected() {
-    for time in ["24:00:00", "00:60:00", "00:00:61"] {
+    for time in ["24:00:00", "00:60:00", "00:00:61", "24:00", "00:60"] {
         assert_eq!(
             error(&format!("a = {time}")),
             rejected(1, &format!("`{time}` is not a valid value"))
@@ -823,8 +907,9 @@ fn missing_comma_in_an_array_is_rejected() {
 }
 
 #[test]
-fn trailing_comma_in_an_inline_table_is_rejected() {
-    assert_eq!(error("a = { b = 1, }"), rejected(1, "expected a key"));
+fn comma_without_a_pair_in_an_inline_table_is_rejected() {
+    assert_eq!(error("a = { , }"), rejected(1, "expected a key"));
+    assert_eq!(error("a = { b = 1,\n, }"), rejected(2, "expected a key"));
 }
 
 #[test]
@@ -833,11 +918,28 @@ fn missing_comma_in_an_inline_table_is_rejected() {
         error("a = { b = 1 c = 2 }"),
         rejected(1, "expected `,` or `}` in an inline table")
     );
+    assert_eq!(
+        error("a = {\nb = 1\nc = 2 }"),
+        rejected(3, "expected `,` or `}` in an inline table")
+    );
 }
 
 #[test]
-fn newline_in_an_inline_table_is_rejected() {
-    assert_eq!(error("a = {\nb = 1 }"), rejected(1, "expected a key"));
+fn newline_inside_a_pair_of_an_inline_table_is_rejected() {
+    assert_eq!(
+        error("a = { b\n= 1 }"),
+        rejected(1, "expected `=` after the key")
+    );
+    assert_eq!(error("a = { b =\n1 }"), rejected(1, "expected a value"));
+}
+
+#[test]
+fn unclosed_inline_table_is_rejected() {
+    assert_eq!(
+        error("a = { b = 1\n"),
+        rejected(2, "expected `,` or `}` in an inline table")
+    );
+    assert_eq!(error("a = { b = 1,\n"), rejected(2, "expected a key"));
 }
 
 #[test]

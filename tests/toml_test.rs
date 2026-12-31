@@ -128,7 +128,12 @@ fn documents(kind: &str) -> Vec<PathBuf> {
 }
 
 fn normalized(datetime: &str) -> String {
-    let text = datetime.to_ascii_uppercase().replace(' ', "T");
+    let mut text = datetime.to_ascii_uppercase().replace(' ', "T");
+    if let Some(colon) = text.find(':')
+        && !text[colon + 3..].starts_with(':')
+    {
+        text.insert_str(colon + 3, ":00");
+    }
     match text.split_once('.') {
         Some((seconds, tail)) => {
             let zone = tail.trim_start_matches(|c: char| c.is_ascii_digit());

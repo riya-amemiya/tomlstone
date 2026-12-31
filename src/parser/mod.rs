@@ -205,18 +205,14 @@ impl<'a> Parser<'a> {
         let depth = self.deeper(depth)?;
         self.at += 1;
         let mut table = Table::default();
-        self.skip_blank();
-        if self.eat(b'}') {
-            return Ok(Value::Table(table));
-        }
         loop {
-            self.skip_blank();
-            self.pair(&mut table, depth)?;
-            self.skip_blank();
+            self.skip_filler()?;
             if self.eat(b'}') {
                 return Ok(Value::Table(table));
             }
-            if !self.eat(b',') {
+            self.pair(&mut table, depth)?;
+            self.skip_filler()?;
+            if !self.eat(b',') && self.peek() != Some(b'}') {
                 return self.error("expected `,` or `}` in an inline table");
             }
         }
@@ -258,7 +254,7 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// Reads a TOML 1.0.0 document into its root table.
+/// Reads a TOML 1.1.0 document into its root table.
 ///
 /// The time grows in proportion to the length of the document, and no document
 /// makes this function panic.

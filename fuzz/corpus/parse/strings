@@ -7,3 +7,4 @@ second \
 raw = '''
 line \n one
 ''two'''''
+escapes = "\e[0m \x7f\xE9"

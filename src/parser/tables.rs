@@ -24,9 +24,12 @@ pub(super) fn dotted<'t, 'a>(
     match &mut table.entries[index] {
         Entry {
             value: Value::Table(inner),
-            kind: Kind::Dotted | Kind::Implicit,
+            kind: kind @ (Kind::Dotted | Kind::Implicit),
             ..
-        } => Ok(inner),
+        } => {
+            *kind = Kind::Dotted;
+            Ok(inner)
+        }
         Entry {
             key,
             kind: Kind::Header,
