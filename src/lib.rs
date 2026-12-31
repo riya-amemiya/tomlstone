@@ -10,8 +10,20 @@ const INDEXED: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
-    pub line: usize,
-    pub message: String,
+    line: usize,
+    message: String,
+}
+
+impl Error {
+    #[must_use]
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
 }
 
 impl fmt::Display for Error {
@@ -33,7 +45,7 @@ pub enum Value<'a> {
     Table(Table<'a>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 enum Kind {
     Value,
     Implicit,
@@ -42,12 +54,18 @@ enum Kind {
     Tables,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Entry<'a> {
     pub key: Cow<'a, str>,
     pub line: usize,
     pub value: Value<'a>,
     kind: Kind,
+}
+
+impl PartialEq for Entry<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key && self.value == other.value
+    }
 }
 
 #[derive(Clone)]
@@ -70,7 +88,11 @@ impl fmt::Debug for Table<'_> {
 
 impl PartialEq for Table<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.entries == other.entries
+        self.entries.len() == other.entries.len()
+            && self
+                .entries
+                .iter()
+                .all(|entry| other.get(&entry.key) == Some(&entry.value))
     }
 }
 

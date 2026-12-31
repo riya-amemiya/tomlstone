@@ -28,9 +28,13 @@ slice of the input.
 fewer than 64 entries, the constant `INDEXED`. From then on the table holds an
 `Index`, a `HashMap` from each key to its position, so a document of many keys
 takes time in proportion to its length. The index stands behind a `Box`, so a
-small table pays for one pointer. `Table::get` reads through `find`, the
-comparison of two tables reads the entries alone, and the `Debug` output shows
-the entries alone.
+small table pays for one pointer. `Table::get` reads through `find`, and the
+`Debug` output shows the entries alone.
+
+TOML gives the keys of a table no order, so two tables are equal when they have
+the same number of entries and `Table::get` finds every key of one in the other
+with an equal value. Two entries are equal when their keys and their values are.
+Neither comparison reads the line or the `Kind` of an entry.
 
 ## Kinds of entries
 

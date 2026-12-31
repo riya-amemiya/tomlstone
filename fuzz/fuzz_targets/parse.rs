@@ -49,6 +49,6 @@ fuzz_target!(|input: &str| {
             Ok(other) => check(&own, &other, lines),
             Err(error) => assert_eq!(error.message(), OVERFLOW),
         },
-        Err(error) => assert!((1..=lines).contains(&error.line)),
+        Err(error) => assert!((1..=lines).contains(&error.line())),
     }
 });

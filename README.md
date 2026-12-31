@@ -50,11 +50,13 @@ fn main() -> Result<(), Error> {
 | `Table` | The keys of a table, with `entries` in the order of the document and `get` for one key |
 | `Entry` | A key with its value and the line where the document first names it |
 | `Value` | A string, an integer, a float, a boolean, a date-time, an array, or a table |
-| `Error` | The line and the message of the first error |
+| `Error` | The first error, with `line` and `message` |
 
 `parse` reads tables, arrays of tables, dotted keys, inline tables, arrays, the four kinds of string, integers in four bases, floats, booleans, and dates and times. An integer is an `i64`, and one outside its range is an error. A float is the nearest `f64`, and one outside its range is infinite. A date, a time, or a date-time is checked for its form and for the range of each field, and `Value::Datetime` holds its text as the document writes it.
 
 A value lies at most 64 levels below its table header, and a header names at most 64 levels below its first key. A document that nests deeper is refused. A table with many keys is indexed by a hash map, so the time of a parse grows in proportion to the length of the document.
+
+Two tables are equal when they have the same keys with equal values. The order of the keys, their lines, and the form in which the document writes a table make no difference, so `a.b = 1` equals `[a]` with `b = 1`. The slices that `entries` returns also compare the order of the keys.
 
 `parse` takes a `&str`, so a file that is not UTF-8 is refused by `std::fs::read_to_string` before it reaches the parser. The crate does not write TOML and does not depend on `serde`. [docs/architecture.md](https://github.com/riya-amemiya/tomlstone/blob/main/docs/architecture.md) explains how the modules work.
 

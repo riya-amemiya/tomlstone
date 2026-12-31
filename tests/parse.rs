@@ -1,7 +1,7 @@
 use std::array;
 use std::borrow::Cow;
 
-use tomlstone::{Error, Table, Value, parse};
+use tomlstone::{Table, Value, parse};
 
 fn value<'t, 'a>(table: &'t Table<'a>, path: &[&str]) -> &'t Value<'a> {
     path[1..]
@@ -18,7 +18,7 @@ fn string(text: &str) -> Value<'_> {
 
 fn error(input: &str) -> (usize, String) {
     let error = parse(input).unwrap_err();
-    (error.line, error.message)
+    (error.line(), error.message().to_owned())
 }
 
 fn rejected(line: usize, message: &str) -> (usize, String) {
@@ -851,11 +851,80 @@ fn error_reports_the_line_after_a_multi_line_string() {
 #[test]
 fn error_display_includes_the_line() {
     assert_eq!(
-        Error {
-            line: 4,
-            message: "expected a key".to_owned()
-        }
-        .to_string(),
+        parse("\n\n\n= 1").unwrap_err().to_string(),
         "line 4: expected a key"
     );
+}
+
+#[test]
+fn tables_with_the_same_values_on_other_lines_are_equal() {
+    assert_eq!(parse("a = 1\nb = 2"), parse("# note\na = 1\n\nb = 2"));
+}
+
+#[test]
+fn tables_written_in_another_form_are_equal() {
+    let document = parse("[a]\nb = 1\n[a.c]\nd = 2").unwrap();
+    for form in [
+        "[a.c]\nd = 2\n[a]\nb = 1",
+        "a.b = 1\na.c.d = 2",
+        "a = { b = 1, c = { d = 2 } }",
+    ] {
+        assert_eq!(parse(form).unwrap(), document);
+    }
+}
+
+#[test]
+fn array_of_tables_equals_an_array_of_inline_tables() {
+    assert_eq!(
+        parse("[[a]]\nb = 1\n[[a]]\nb = 2"),
+        parse("a = [{ b = 1 }, { b = 2 }]")
+    );
+}
+
+#[test]
+fn tables_with_their_keys_in_another_order_are_equal() {
+    assert_eq!(parse("a = 1\nb = 2"), parse("b = 2\na = 1"));
+}
+
+#[test]
+fn tables_with_an_index_are_equal_in_any_order() {
+    let lines: Vec<_> = (0..100).map(|key| format!("{key} = {key}")).collect();
+    let reversed: Vec<_> = lines.iter().rev().cloned().collect();
+    assert_eq!(parse(&lines.join("\n")), parse(&reversed.join("\n")));
+}
+
+#[test]
+fn tables_with_another_value_differ() {
+    assert_ne!(parse("a = 1\nb.c = 2"), parse("a = 1\nb.c = 3"));
+}
+
+#[test]
+fn tables_with_another_key_differ() {
+    assert_ne!(parse("a = 1\nb = 2"), parse("a = 1\nc = 2"));
+}
+
+#[test]
+fn table_with_an_additional_key_differs() {
+    assert_ne!(parse("a = 1"), parse("a = 1\nb = 2"));
+    assert_ne!(parse("a = 1\nb = 2"), parse("a = 1"));
+}
+
+#[test]
+fn entries_with_the_same_key_and_value_are_equal() {
+    let document = parse("a.b = 1").unwrap();
+    assert_eq!(document.entries(), parse("\n[a]\nb = 1").unwrap().entries());
+}
+
+#[test]
+fn entries_with_another_key_or_value_differ() {
+    let document = parse("a = 1").unwrap();
+    for other in ["b = 1", "a = 2"] {
+        assert_ne!(document.entries(), parse(other).unwrap().entries());
+    }
+}
+
+#[test]
+fn entries_in_another_order_differ() {
+    let document = parse("a = 1\nb = 2").unwrap();
+    assert_ne!(document.entries(), parse("b = 2\na = 1").unwrap().entries());
 }
