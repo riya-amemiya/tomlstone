@@ -258,6 +258,28 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// Reads a TOML 1.0.0 document into its root table.
+///
+/// The time grows in proportion to the length of the document, and no document
+/// makes this function panic.
+///
+/// ```
+/// use tomlstone::{Value, parse};
+///
+/// let document = parse("[font]\nsize = 13")?;
+/// let Some(Value::Table(font)) = document.get("font") else {
+///     panic!("the document has a font table");
+/// };
+/// assert_eq!(font.get("size"), Some(&Value::Integer(13)));
+/// # Ok::<(), tomlstone::Error>(())
+/// ```
+///
+/// # Errors
+///
+/// Returns the first error when the document is not valid TOML, when an integer
+/// is outside the range of `i64`, when a value lies more than 64 levels below
+/// its table header, or when a header names a table more than 64 levels below
+/// its first key.
 pub fn parse(input: &str) -> Result<Table<'_>, Error> {
     let mut parser = Parser {
         input,
