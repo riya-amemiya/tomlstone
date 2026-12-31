@@ -38,7 +38,9 @@ cargo +nightly fuzz run parse -- -runs=100000
 - The crate has no `unsafe`, calls no C code, and has no dependency. `toml` is
   a dev-dependency for the benchmark. A new dependency needs the approval of
   the maintainer and an exact version when it is a dev-dependency.
-- Source files carry no comments. Add one only when the maintainer asks for it.
+- Every public item has a doc comment that says what it is or returns, and when
+  it fails. Source files carry no other comments. Add one only when the
+  maintainer asks for it.
 - Clippy pedantic passes with `-D warnings`. The lints that are off stand in
   `[lints.clippy]` of `Cargo.toml`, and no file adds an `#[allow]`.
 - The result of a parse follows TOML 1.0.0. Where the specification and the
