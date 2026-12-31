@@ -1,6 +1,6 @@
 # tomlstone
 
-Parser of [TOML 1.0.0](https://toml.io/en/v1.0.0). It reads a document into a tree of tables that keeps the keys in the order of the document and the line of each key, so a program can name the line of a wrong setting. Keys and strings without escapes borrow from the input. The crate has no dependencies and no `unsafe`.
+Parser of [TOML 1.1.0](https://toml.io/en/v1.1.0). It reads a document into a tree of tables that keeps the keys in the order of the document and the line of each key, so a program can name the line of a wrong setting. Keys and strings without escapes borrow from the input. The crate has no dependencies and no `unsafe`.
 
 ## Installation
 
@@ -52,7 +52,7 @@ fn main() -> Result<(), Error> {
 | `Value` | A string, an integer, a float, a boolean, a date-time, an array, or a table |
 | `Error` | The first error, with `line` and `message` |
 
-`parse` reads tables, arrays of tables, dotted keys, inline tables, arrays, the four kinds of string, integers in four bases, floats, booleans, and dates and times. An integer is an `i64`, and one outside its range is an error. A float is the nearest `f64`, and one outside its range is infinite. A date, a time, or a date-time is checked for its form and for the range of each field, and `Value::Datetime` holds its text as the document writes it.
+`parse` reads tables, arrays of tables, dotted keys, inline tables, arrays, the four kinds of string, integers in four bases, floats, booleans, and dates and times. An integer is an `i64`, and one outside its range is an error. A float is the nearest `f64`, and one outside its range is infinite. A date, a time, or a date-time is checked for its form and for the range of each field, and `Value::Datetime` holds its text as the document writes it. A time may leave out its seconds, as in `07:32`, which TOML reads as `07:32:00`.
 
 A value lies at most 64 levels below its table header, and a header names at most 64 levels below its first key. A document that nests deeper is refused. A table with many keys is indexed by a hash map, so the time of a parse grows in proportion to the length of the document.
 
@@ -62,7 +62,7 @@ Two tables are equal when they have the same keys with equal values. The order o
 
 ## Tests
 
-`cargo test` runs the tests of each form and of each error, and every document that [toml-test](https://github.com/toml-lang/toml-test) lists for TOML 1.0.0, as packaged in `toml-test-data` 2.14.1. The 208 valid documents are compared with their expected values, and the 501 invalid ones are refused. The documents and their license are in `tests/data/toml-test`.
+`cargo test` runs the tests of each form and of each error, and every document that [toml-test](https://github.com/toml-lang/toml-test) lists for TOML 1.1.0, as packaged in `toml-test-data` 2.14.1. The 218 valid documents are compared with their expected values, and the 494 invalid ones are refused. The documents and their license are in `tests/data/toml-test`.
 
 ## Benchmark
 

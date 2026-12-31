@@ -12,3 +12,11 @@ n = 1
 [[items.list]]
 [[items.list]]
 k = { p.q = 1, p.r = 2 }
+lines = { # open
+  a = 1, # one
+
+  b.c = { d = 2, },
+}
+[p.q.r]
+[p]
+q.x = 1

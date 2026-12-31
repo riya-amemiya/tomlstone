@@ -34,7 +34,7 @@ fuzz target for 10 minutes, and CodeQL checks every pull request to `main`.
 
 `tests/parse.rs` holds a test for each form and for each error, and
 `tests/toml_test.rs` compares the crate with the documents of toml-test for
-TOML 1.0.0. When the parser changes, add a test with the document and the value,
+TOML 1.1.0. When the parser changes, add a test with the document and the value,
 or the line and the message, that it changes. Write characters outside ASCII as
 `\u{...}` escapes.
 

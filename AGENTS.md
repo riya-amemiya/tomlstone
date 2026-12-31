@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`tomlstone` is a Rust library that reads a [TOML 1.0.0](https://toml.io/en/v1.0.0)
+`tomlstone` is a Rust library that reads a [TOML 1.1.0](https://toml.io/en/v1.1.0)
 document into a tree of tables, which keeps the order and the line of every
 key and borrows its strings from the input.
 
@@ -43,7 +43,7 @@ cargo +nightly fuzz run parse -- -runs=100000
   maintainer asks for it.
 - Clippy pedantic passes with `-D warnings`. The lints that are off stand in
   `[lints.clippy]` of `Cargo.toml`, and no file adds an `#[allow]`.
-- The result of a parse follows TOML 1.0.0. Where the specification and the
+- The result of a parse follows TOML 1.1.0. Where the specification and the
   `toml` crate differ, the specification decides, and a test names the case.
 - A crafted document never causes a panic, a stack overflow, or work that grows
   faster than the document.

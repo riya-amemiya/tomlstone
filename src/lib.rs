@@ -1,4 +1,4 @@
-//! A parser of [TOML 1.0.0](https://toml.io/en/v1.0.0).
+//! A parser of [TOML 1.1.0](https://toml.io/en/v1.1.0).
 //!
 //! [`parse`] reads a document into a tree of tables that keeps the keys in the
 //! order of the document and the line of each key, so a program can name the
@@ -91,7 +91,7 @@ pub enum Value<'a> {
     Boolean(bool),
     /// A date-time with or without an offset, a date, or a time, as the
     /// document writes it. [`parse`] checks its form and the range of each
-    /// field.
+    /// field. A time without seconds, such as `07:32`, means `07:32:00`.
     Datetime(&'a str),
     /// The items of an array, or the tables that headers such as `[[name]]`
     /// define.
